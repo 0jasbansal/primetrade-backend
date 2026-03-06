@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Primetrade.ai - Backend Task Manager</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+
+        .btn-success {
+            background-color: #27ae60;
+            color: white;
+            margin-top: 10px;
+        }
+
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .task-card {
+            background: #f9f9f9;
+            padding: 15px;
+            margin-top: 10px;
+            border-left: 5px solid #3498db;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Backend Developer Assignment UI</h1>
+
+        <div id="auth-section">
+            <h3>Account Access</h3>
+            <div class="form-group">
+                <input type="text" id="username" placeholder="Username (e.g., ojas_dev)">
+                <input type="password" id="password" placeholder="Password (e.g., password123)">
+            </div>
+            <button class="btn-primary" onclick="login()">Login</button>
+            <button class="btn-success" onclick="register()">Register New User</button>
+        </div>
+
+        <div id="task-section" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>Task Dashboard</h3>
+                <button class="btn-danger" onclick="logout()">Logout</button>
+            </div>
+
+            <div class="box" style="margin-bottom: 30px;">
+                <input type="text" id="taskTitle" placeholder="Task Title">
+                <input type="text" id="taskDesc" placeholder="Task Description (Optional)">
+                <button class="btn-primary" onclick="createTask()" style="margin-top:10px;">Create Task</button>
+            </div>
+
+            <hr>
+            <h4>Your Assigned Tasks</h4>
+            <div id="taskList"></div>
+        </div>
+    </div>
+
+    <script>
+        let authToken = "";
+
+        // 1. REGISTER
+        async function register() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const response = await fetch('/users/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password, role: "user" })
+                });
+                if (response.ok) alert("User Registered Successfully! You can now Login.");
+                else {
+                    const err = await response.json();
+                    alert("Error: " + err.detail);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // 2. LOGIN
+        async function login() {
+            const formData = new FormData();
+            formData.append('username', document.getElementById('username').value);
+            formData.append('password', document.getElementById('password').value);
+
+            try {
+                const response = await fetch('/login', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.access_token;
+                    document.getElementById('auth-section').classList.add('hidden');
+                    document.getElementById('task-section').classList.remove('hidden');
+                    loadTasks();
+                } else {
+                    alert("Invalid Credentials. Please check your username/password.");
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // 3. READ
+        async function loadTasks() {
+            const response = await fetch('/tasks/', {
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            const tasks = await response.json();
+            const listDiv = document.getElementById('taskList');
+            listDiv.innerHTML = "";
+
+            tasks.forEach(task => {
+                listDiv.innerHTML += `
+                <div class="task-card">
+                    <div>
+                        <strong>${task.title}</strong><br>
+                        <small>${task.description || 'No description'}</small>
+                    </div>
+                    <button class="btn-danger" onclick="deleteTask(${task.id})">Delete</button>
+                </div>
+            `;
+            });
+        }
+
+        // 4. CREATE
+        async function createTask() {
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDesc').value;
+
+            const response = await fetch('/tasks/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${authToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ title, description })
+            });
+
+            if (response.ok) {
+                document.getElementById('taskTitle').value = "";
+                document.getElementById('taskDesc').value = "";
+                loadTasks();
+            }
+        }
+
+        // 5. DELETE
+        async function deleteTask(id) {
+            const response = await fetch(`/tasks/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            if (response.ok) loadTasks();
+            else alert("Unauthorized to delete this task.");
+        }
+
+        function logout() {
+            location.reload();
+        }
+    </script>
+
+</body>
+
+</html>
